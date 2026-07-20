@@ -1,5 +1,11 @@
 <template>
-  <div class="content-view">    
+  <div class="content-view">
+    <!-- Breadcrumbs -->
+    <div class="breadcrumbs">
+      <router-link to="/dashboard" class="breadcrumb-item">Inicio</router-link>
+      <span class="breadcrumb-separator">/</span>
+      <span class="breadcrumb-item active">Dashboards</span>
+    </div>    
     <div class="topbar">
       <div>
         <h2 class="view-title">Dashboard General</h2>
@@ -19,19 +25,43 @@
       <aside class="materias-sidebar">
         <h3 class="section-title">Tus materias</h3>
         <div class="cards-vertical">
-          <div v-for="(mat, idx) in materiasStats" :key="mat.id" class="stat-card stat-card-clickable" :style="{ background: getGradient(idx) }" @click="irAMateria(mat)">
-            <h4 class="materia-title">{{ mat.nombre }}</h4>
-            <div class="materia-metrics">
-              <div class="metric">
-                <span class="metric-value">{{ mat.alumnosInscritos }}</span>
-                <span class="metric-label">Alumnos</span>
+          
+          <!-- Tarjetas con métricas 2 -->
+           <div
+              v-for="(materia, idx) in materiasStats"
+              :key="materia.id"
+              class="materia-card"
+              :style="{
+                background: materia.slug?.startsWith('http')
+                  ? `url('${materia.slug}') center/cover no-repeat`
+                  : getGradient(idx)
+              }"
+              @click="irATemas(materia)"
+            >
+              <!-- Overlay oscuro para legibilidad cuando hay imagen de fondo -->
+              <div v-if="materia.slug" class="materia-card-img-overlay"></div>
+              <div class="materia-card-content">
+                <h4 class="materia-title">{{ materia.nombre }}</h4>
+                <div class="materia-metrics">
+                  <div class="metric metric-alumnos" :class="{ 'metric-empty': materia.alumnosInscritos === 0 }">
+                    <template v-if="materia.alumnosInscritos > 0">
+                      <span class="metric-value">{{ materia.alumnosInscritos }}</span>
+                      <span class="metric-label">Alumnos</span>
+                    </template>
+                    <span v-else class="metric-empty-text">Sin alumnos inscritos</span>
+                  </div>
+                  <div class="metric">
+                    <span class="metric-value">{{ materia.totalTemas }}</span>
+                    <span class="metric-label">Temas</span>
+                  </div>
+                </div>
               </div>
-              <div class="metric">
-                <span class="metric-value">{{ mat.totalTemas }}</span>
-                <span class="metric-label">Temas</span>
+              <div class="materia-card-footer">
+
+                <span class="materia-action-link">Ver Temas &rarr;</span>
               </div>
             </div>
-          </div>
+          <!-- Mensaje si no hay materias -->
           <div v-if="materiasStats.length === 0" class="no-data-chart-inner">
             No tienes materias registradas o con datos suficientes.
           </div>
@@ -127,6 +157,22 @@ const gradients = [
 ];
 const getGradient = (index) => gradients[index % gradients.length];
 
+function obtenerIdUsuarioRelacion(relacion) {
+  return relacion.idUsuario ?? relacion.usuario?.idUsuario ?? relacion.usuario?.id ?? relacion.usuarioId;
+}
+
+function obtenerIdMateriaRelacion(relacion) {
+  return relacion.idMateria ?? relacion.materia?.id ?? relacion.materia?.idMateria ?? relacion.materiaId;
+}
+
+function contarAlumnosInscritos(relaciones, idMateria) {
+  return relaciones.filter(relacion => {
+    const relacionMateriaId = obtenerIdMateriaRelacion(relacion);
+    const relacionUsuarioId = obtenerIdUsuarioRelacion(relacion);
+    return String(relacionMateriaId) === String(idMateria) && String(relacionUsuarioId) !== String(idUsuario);
+  }).length;
+}
+
 async function cargarDatosGenerales() {
   cargando.value = true;
   try {
@@ -154,8 +200,7 @@ async function cargarDatosGenerales() {
     for (const mat of materiasUser) {
       nombresMaterias.push(mat.nombre || `Materia ${mat.id}`);
 
-      // Contar alumnos inscritos (fallback: filtrar por relaciones)
-      const inscritos = todosUsuarioMateria.filter(um => um.idMateria === mat.id).length;
+      const alumnosInscritos = contarAlumnosInscritos(todosUsuarioMateria, mat.id);
 
       // Temas de la materia
       const { data: temasMateria } = await api.get(`/materia/${mat.id}/temas`).catch(() => ({ data: [] }));
@@ -190,7 +235,8 @@ async function cargarDatosGenerales() {
       materiasStatsTemp.push({
         id: mat.id,
         nombre: mat.nombre,
-        alumnosInscritos: inscritos,
+        slug: mat.slug,
+        alumnosInscritos,
         totalTemas: totalTemas
       });
 
@@ -295,6 +341,11 @@ function irAMateria(materia) {
 onMounted(() => {
   cargarDatosGenerales();
 });
+
+// Navegar a temas de la materia seleccionada
+function irATemas(materia) {
+  router.push({ name: 'tema', params: { idMateria: materia.id, nombreMateria: materia.nombre } });
+}
 </script>
 
 <style scoped>
@@ -325,6 +376,31 @@ onMounted(() => {
   font-size: 0.85rem;
   color: #718096;
   margin: 0;
+}
+
+/* Breadcrumbs */
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: #718096;
+  margin-bottom: 12px;
+}
+.breadcrumb-item {
+  text-decoration: none;
+  color: #718096;
+  transition: color 0.2s;
+}
+.breadcrumb-item:hover:not(.active) {
+  color: #2b6cb0;
+}
+.breadcrumb-item.active {
+  color: #2d3748;
+  font-weight: 500;
+}
+.breadcrumb-separator {
+  color: #cbd5e0;
 }
 
 .dashboard-layout {
@@ -366,27 +442,6 @@ onMounted(() => {
   border-radius: 4px;
 }
 
-.stat-card {
-  border-radius: 12px;
-  padding: 16px;
-  color: white;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  transition: transform 0.2s, box-shadow 0.2s;
-  flex-shrink: 0;
-}
-
-.stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);
-}
-
-.stat-card-clickable {
-  cursor: pointer;
-}
-
 .materia-title {
   font-size: 1.1rem;
   margin: 0;
@@ -397,12 +452,14 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   border-top: 1px solid rgba(255, 255, 255, 0.2);
-  padding-top: 8px;
+  gap: 10px;
+  padding-top: 6px;
 }
 
 .metric {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .metric-value {
@@ -415,6 +472,22 @@ onMounted(() => {
   opacity: 0.9;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.metric-alumnos {
+  flex: 1;
+}
+
+.metric-empty {
+  justify-content: center;
+}
+
+.metric-empty-text {
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 0.92;
+  text-transform: uppercase;
 }
 
 .charts-grid {
@@ -534,5 +607,109 @@ onMounted(() => {
     height: 320px; /* Tamaño fijo en móvil */
     flex-shrink: 0;
   }
+}
+
+/* Grid de tarjetas */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 24px;
+  margin-top: 8px;
+}
+
+.materia-card {
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 112px;
+  cursor: pointer;
+  color: #ffffff;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.02);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease, filter 0.3s ease;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.materia-card-img-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.65) 100%);
+  z-index: 0;
+}
+
+/* Brillo en hover */
+.materia-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0) 100%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.materia-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  filter: brightness(1.05);
+}
+
+.materia-card:hover::before {
+  opacity: 1;
+}
+
+.materia-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 1;
+}
+
+.materia-title {
+  font-size: 1.12rem;
+  font-weight: 700;
+  margin: 0;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.materia-desc {
+  font-size: 0.95rem;
+  opacity: 0.9;
+  line-height: 1.5;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.materia-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  opacity: 0.95;
+  z-index: 1;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  padding-top: 8px;
+}
+
+.materia-action-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: transform 0.2s;
+}
+
+.materia-card:hover .materia-action-link {
+  transform: translateX(4px);
 }
 </style>

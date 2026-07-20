@@ -114,6 +114,10 @@ const router = createRouter({
           name: 'usuario',
           component: () => import('../views/UsuarioView.vue')
           // Accesible para cualquier usuario autenticado (requiresAuth heredado del padre)
+        },
+        {
+          path: '/ayuda',
+          name: 'ayuda'
         }
       ]
     }

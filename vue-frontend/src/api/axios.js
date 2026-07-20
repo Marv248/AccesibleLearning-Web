@@ -1,7 +1,10 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: 'https://marco-des.mexicocentral.cloudapp.azure.com/smartlearn/api',
+  // LOCAL
+  baseURL: 'http://localhost:8080/smartlearn/api',
+  // AZURE
+  // baseURL: 'https://marco-des.mexicocentral.cloudapp.azure.com/smartlearn/api',
   headers: {
     'X-Client-Type': 'mobile'
   }

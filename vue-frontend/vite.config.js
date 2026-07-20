@@ -7,6 +7,10 @@ export default defineConfig({
   server: {
     proxy: {
       '/backend': {
+        // LOCAL
+        target: 'http://localhost:5173',
+        // AZURE
+        // target: 'http://marco-des.mexicocentral.cloudapp.azure.com',
         target: 'http://marco-des.mexicocentral.cloudapp.azure.com',
         changeOrigin: true,
         secure: false
